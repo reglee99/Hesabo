@@ -4498,11 +4498,18 @@
   var STORE_UNSYNCED = 'ledger_cloud_unsynced_v1';
   var booted = false;
 
+  // Firestore layout (v2): receipts are packed by month so opening the app costs about one read per month,
+  // not one per receipt.
+  //   users/{uid}/months/{YYYY-MM}   { month, count, json: "[...receipts]" }   (YYYY-MM_2 etc. if a month is very large)
+  //   users/{uid}/queue/{q0,q1,...}  { count, json: "[...rows waiting for review]" }
+  //   users/{uid}/meta/settings      { categories, vendorRules, pendingFileName, layout: 2 }
+  var LAYOUT = 2, CHUNK_RECEIPTS = 1500, CHUNK_QUEUE = 300;
+  function emptyLast(){ return { months: {}, queue: {}, settings: '' }; }
   var cloud = {
     config: null, auth: null, db: null, user: null, ready: false,
     applying: false, dirty: false, timer: null, inflight: 0, error: '',
-    unsub: [], renderTimer: null, guardAsked: false,
-    last: { receipts: {}, pending: {}, settings: '' }
+    unsub: [], renderTimer: null,
+    last: emptyLast()
   };
 
   function getCloudConfig(){
@@ -4531,10 +4538,68 @@
     });
   }
 
-  function cleanDoc(o){ return JSON.parse(JSON.stringify(o)); }
+  // JSON with keys in a fixed order, so the same data always gives the same text.
+  function canon(v){
+    if(v === undefined || typeof v === 'function') return 'null';
+    if(Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+    if(v && typeof v === 'object'){
+      return '{' + Object.keys(v).sort().filter(function(k){ return v[k] !== undefined && typeof v[k] !== 'function'; })
+        .map(function(k){ return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}';
+    }
+    return JSON.stringify(v);
+  }
   function userBase(){ return 'users/' + cloud.user.uid; }
-  function settingsDoc(){
-    return cleanDoc({ categories: state.categories, vendorRules: state.vendorRules, pendingFileName: state.pendingFileName || '' });
+  function normSettings(d){
+    d = d || {};
+    return JSON.parse(JSON.stringify({
+      categories: d.categories || state.categories,
+      vendorRules: d.vendorRules || state.vendorRules,
+      pendingFileName: d.pendingFileName || '',
+      layout: LAYOUT
+    }));
+  }
+  function settingsDoc(){ return normSettings({ categories: state.categories, vendorRules: state.vendorRules, pendingFileName: state.pendingFileName }); }
+
+  function monthOf(r){ return /^\d{4}-\d{2}/.test(r.date || '') ? r.date.slice(0, 7) : 'undated'; }
+  // receipts -> { docId: json text }
+  function packReceipts(list){
+    var groups = {};
+    list.forEach(function(r){ if(!r || !r.id) return; var k = monthOf(r); (groups[k] = groups[k] || []).push(r); });
+    var out = {};
+    Object.keys(groups).forEach(function(k){
+      var g = groups[k].slice().sort(function(a, b){ return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+      for(var i = 0, n = 0; i < g.length; i += CHUNK_RECEIPTS, n++){
+        out[n ? k + '_' + (n + 1) : k] = canon(g.slice(i, i + CHUNK_RECEIPTS));
+      }
+    });
+    return out;
+  }
+  function packQueue(list){
+    var out = {};
+    for(var i = 0, n = 0; i < list.length; i += CHUNK_QUEUE, n++) out['q' + n] = canon(list.slice(i, i + CHUNK_QUEUE));
+    return out;
+  }
+  function unpack(map, order){
+    var ids = Object.keys(map);
+    if(order === 'queue') ids.sort(function(a, b){ return (+a.slice(1)) - (+b.slice(1)); }); else ids.sort();
+    var out = [];
+    ids.forEach(function(id){ try{ out = out.concat(JSON.parse(map[id]) || []); }catch(e){ console.error('Bad synced data in', id, e); } });
+    return out;
+  }
+  function idsIn(map){
+    var ids = {};
+    unpack(map).forEach(function(r){ if(r && r.id) ids[r.id] = 1; });
+    return ids;
+  }
+  // [{id, data}] from a query snapshot -> { docId: json text }
+  function docsToMap(docs){
+    var m = {};
+    docs.forEach(function(d){ var o = d.data ? d.data() : d.data; if(o && typeof o.json === 'string') m[d.id] = o.json; });
+    return m;
+  }
+  function sameMap(a, b){
+    var ka = Object.keys(a), kb = Object.keys(b);
+    return ka.length === kb.length && ka.every(function(k){ return b[k] === a[k]; });
   }
 
   function renderAll(){
@@ -4575,43 +4640,10 @@
   }
 
   function snapshotMaps(){
-    var receipts = {}, pending = {};
-    state.receipts.forEach(function(r){ if(r.id) receipts[r.id] = JSON.stringify(cleanDoc(r)); });
-    state.pending.forEach(function(r){ if(r.tempId) pending[r.tempId] = JSON.stringify(cleanDoc(r)); });
-    return { receipts: receipts, pending: pending, settings: JSON.stringify(settingsDoc()) };
+    return { months: packReceipts(state.receipts), queue: packQueue(state.pending), settings: canon(settingsDoc()) };
   }
 
-  // Sends only what changed since the last sync.
-  function cloudFlush(force){
-    clearTimeout(cloud.timer);
-    if(!cloud.user || !cloud.ready || cloud.applying) return Promise.resolve();
-    cloud.dirty = false;
-    var cur = snapshotMaps();
-    var ops = [];
-    var base = userBase();
-    Object.keys(cur.receipts).forEach(function(id){
-      if(cloud.last.receipts[id] !== cur.receipts[id]) ops.push({ path: base + '/receipts/' + id, data: JSON.parse(cur.receipts[id]) });
-    });
-    var deletes = Object.keys(cloud.last.receipts).filter(function(id){ return !(id in cur.receipts); });
-    deletes.forEach(function(id){ ops.push({ path: base + '/receipts/' + id, del: true }); });
-    Object.keys(cur.pending).forEach(function(id){
-      if(cloud.last.pending[id] !== cur.pending[id]) ops.push({ path: base + '/pending/' + id, data: JSON.parse(cur.pending[id]) });
-    });
-    Object.keys(cloud.last.pending).forEach(function(id){ if(!(id in cur.pending)) ops.push({ path: base + '/pending/' + id, del: true }); });
-    if(cur.settings !== cloud.last.settings) ops.push({ path: base + '/meta/settings', data: JSON.parse(cur.settings) });
-    if(!ops.length){ renderAccount(); return Promise.resolve(); }
-
-    // Safety net: a change that would wipe most of the account's receipts asks first.
-    var remoteCount = Object.keys(cloud.last.receipts).length;
-    if(!force && deletes.length > 20 && deletes.length > remoteCount / 2){
-      askConfirm('This would delete ' + deletes.length + ' of the ' + remoteCount + ' receipts in your account, on every device. Go ahead?',
-        'Delete them', function(){ cloudFlush(true); }, true,
-        function(){ restoreFromLast(); toast('Nothing was deleted from your account.'); }, 'Keep them',
-        function(){ restoreFromLast(); toast('Nothing was deleted from your account.'); });
-      return Promise.resolve();
-    }
-
-    cloud.last = cur;
+  function commitOps(ops){
     var batches = [];
     for(var i = 0; i < ops.length; i += 400){
       var batch = cloud.db.batch();
@@ -4629,33 +4661,71 @@
         cloud.error = (err && err.message) || String(err);
         console.error('Sync failed', err);
       });
-    })).then(renderAccount);
+    })).then(function(){ renderAccount(); });
+  }
+
+  // Sends only the months (and review pages) that changed since the last sync.
+  function cloudFlush(force){
+    clearTimeout(cloud.timer);
+    if(!cloud.user || !cloud.ready || cloud.applying) return Promise.resolve();
+    cloud.dirty = false;
+    var cur = snapshotMaps(), last = cloud.last, base = userBase(), ops = [];
+    Object.keys(cur.months).forEach(function(id){
+      if(last.months[id] !== cur.months[id]){
+        var n = 0; try{ n = JSON.parse(cur.months[id]).length; }catch(e){}
+        ops.push({ path: base + '/months/' + id, data: { month: id.slice(0, 7), count: n, json: cur.months[id] } });
+      }
+    });
+    Object.keys(last.months).forEach(function(id){ if(!(id in cur.months)) ops.push({ path: base + '/months/' + id, del: true }); });
+    Object.keys(cur.queue).forEach(function(id){
+      if(last.queue[id] !== cur.queue[id]){
+        var n = 0; try{ n = JSON.parse(cur.queue[id]).length; }catch(e){}
+        ops.push({ path: base + '/queue/' + id, data: { count: n, json: cur.queue[id] } });
+      }
+    });
+    Object.keys(last.queue).forEach(function(id){ if(!(id in cur.queue)) ops.push({ path: base + '/queue/' + id, del: true }); });
+    if(cur.settings !== last.settings) ops.push({ path: base + '/meta/settings', data: JSON.parse(cur.settings) });
+    if(!ops.length){ renderAccount(); return Promise.resolve(); }
+
+    // Safety net: a change that would wipe most of the account's receipts asks first.
+    if(!force){
+      var before = idsIn(last.months), now = {};
+      state.receipts.forEach(function(r){ now[r.id] = 1; });
+      var total = Object.keys(before).length;
+      var gone = Object.keys(before).filter(function(id){ return !now[id]; }).length;
+      if(gone > 20 && gone > total / 2){
+        var keep = function(){ restoreFromLast(); toast('Nothing was deleted from your account.'); };
+        askConfirm('This would delete ' + gone + ' of the ' + total + ' receipts in your account, on every device. Go ahead?',
+          'Delete them', function(){ cloudFlush(true); }, true, keep, 'Keep them', keep);
+        return Promise.resolve();
+      }
+    }
+    cloud.last = cur;
+    return commitOps(ops);
   }
 
   // Put back receipts the user chose not to delete (from the last copy the account had).
   function restoreFromLast(){
-    var back = Object.keys(cloud.last.receipts).map(function(id){ return JSON.parse(cloud.last.receipts[id]); });
     cloud.applying = true;
-    state.receipts = back;
+    state.receipts = unpack(cloud.last.months);
     try{ persist(); } finally { cloud.applying = false; }
     renderAll();
   }
 
-  function applyRemote(kind, docs){
-    if(kind === 'receipts'){
-      state.receipts = docs.map(function(d){ var o = d.data(); if(!o.id) o.id = d.id; return o; });
-      cloud.last.receipts = {};
-      state.receipts.forEach(function(r){ cloud.last.receipts[r.id] = JSON.stringify(cleanDoc(r)); });
-    } else if(kind === 'pending'){
-      state.pending = docs.map(function(d){ var o = d.data(); if(!o.tempId) o.tempId = d.id; return o; });
-      cloud.last.pending = {};
-      state.pending.forEach(function(r){ cloud.last.pending[r.tempId] = JSON.stringify(cleanDoc(r)); });
+  // kind: 'months' | 'queue' take { docId: json }; 'settings' takes the settings object.
+  function applyRemote(kind, data){
+    if(kind === 'months'){
+      state.receipts = unpack(data);
+      cloud.last.months = Object.assign({}, data);
+    } else if(kind === 'queue'){
+      state.pending = unpack(data, 'queue');
+      cloud.last.queue = Object.assign({}, data);
     } else if(kind === 'settings'){
-      var s = docs || {};
-      if(s.categories) state.categories = s.categories;
-      if(s.vendorRules) state.vendorRules = s.vendorRules;
-      state.pendingFileName = s.pendingFileName || '';
-      cloud.last.settings = JSON.stringify(settingsDoc());
+      var s = normSettings(data);
+      state.categories = s.categories;
+      state.vendorRules = s.vendorRules;
+      state.pendingFileName = s.pendingFileName;
+      cloud.last.settings = canon(settingsDoc());
     }
     saveLocalOnly();
   }
@@ -4668,16 +4738,12 @@
     if(kind === 'settings'){
       if(!snap.exists) return;
       var data = snap.data();
-      var incoming = JSON.stringify(cleanDoc({ categories: data.categories || state.categories, vendorRules: data.vendorRules || state.vendorRules, pendingFileName: data.pendingFileName || '' }));
-      if(incoming === cloud.last.settings) return;
+      if(canon(normSettings(data)) === cloud.last.settings) return;
       applyRemote('settings', data);
     } else {
-      var map = {};
-      snap.docs.forEach(function(d){ var o = d.data(); if(kind === 'receipts' && !o.id) o.id = d.id; if(kind === 'pending' && !o.tempId) o.tempId = d.id; map[d.id] = JSON.stringify(cleanDoc(o)); });
-      var last = cloud.last[kind];
-      var same = Object.keys(map).length === Object.keys(last).length && Object.keys(map).every(function(id){ return last[id] === map[id]; });
-      if(same) return;
-      applyRemote(kind, snap.docs);
+      var map = docsToMap(snap.docs);
+      if(sameMap(map, cloud.last[kind])) return;
+      applyRemote(kind, map);
     }
     scheduleRenderAll();
   }
@@ -4690,9 +4756,34 @@
     stopListening();
     var base = userBase(), opts = { includeMetadataChanges: true };
     var err = function(e){ console.error(e); cloud.error = e.message || String(e); renderAccount(); };
-    cloud.unsub.push(cloud.db.collection(base + '/receipts').onSnapshot(opts, function(s){ onRemoteSnapshot('receipts', s); }, err));
-    cloud.unsub.push(cloud.db.collection(base + '/pending').onSnapshot(opts, function(s){ onRemoteSnapshot('pending', s); }, err));
+    cloud.unsub.push(cloud.db.collection(base + '/months').onSnapshot(opts, function(s){ onRemoteSnapshot('months', s); }, err));
+    cloud.unsub.push(cloud.db.collection(base + '/queue').onSnapshot(opts, function(s){ onRemoteSnapshot('queue', s); }, err));
     cloud.unsub.push(cloud.db.doc(base + '/meta/settings').onSnapshot(opts, function(s){ onRemoteSnapshot('settings', s); }, err));
+  }
+
+  // One-time move from the first layout (one record per receipt) to records per month.
+  function migrateIfNeeded(settingsSnap){
+    if(!settingsSnap || !settingsSnap.exists) return Promise.resolve(false);
+    var s = settingsSnap.data() || {};
+    if(s.layout >= LAYOUT) return Promise.resolve(false);
+    var base = userBase();
+    return Promise.all([cloud.db.collection(base + '/receipts').get(), cloud.db.collection(base + '/pending').get()]).then(function(res){
+      var receipts = res[0].docs.map(function(d){ var o = d.data(); if(!o.id) o.id = d.id; return o; });
+      var pending = res[1].docs.map(function(d){ var o = d.data(); if(!o.tempId) o.tempId = d.id; return o; });
+      var months = packReceipts(receipts), queue = packQueue(pending), ops = [];
+      Object.keys(months).forEach(function(id){ ops.push({ path: base + '/months/' + id, data: { month: id.slice(0, 7), count: JSON.parse(months[id]).length, json: months[id] } }); });
+      Object.keys(queue).forEach(function(id){ ops.push({ path: base + '/queue/' + id, data: { count: JSON.parse(queue[id]).length, json: queue[id] } }); });
+      // New records first, then the settings marker, then remove the old ones.
+      return commitOps(ops).then(function(){
+        if(cloud.error) throw new Error(cloud.error);
+        return commitOps([{ path: base + '/meta/settings', data: normSettings(s) }]);
+      }).then(function(){
+        if(cloud.error) throw new Error(cloud.error);
+        var dels = res[0].docs.map(function(d){ return { path: base + '/receipts/' + d.id, del: true }; })
+          .concat(res[1].docs.map(function(d){ return { path: base + '/pending/' + d.id, del: true }; }));
+        return commitOps(dels);
+      }).then(function(){ console.info('Hesabo: moved ' + receipts.length + ' receipts to monthly records.'); return true; });
+    });
   }
 
   function resetLocalData(){
@@ -4715,11 +4806,24 @@
     cloud.ready = false;
     renderAccount();
     var base = userBase();
+    cloud.db.doc(base + '/meta/settings').get()
+      .then(migrateIfNeeded, function(){ return false; })
+      .then(function(){ afterMigration(user); })
+      .catch(function(err){
+        console.error(err);
+        cloud.error = (err && err.message) || String(err);
+        renderAccount();
+        toast('Couldn’t update your account’s storage: ' + cloud.error);
+      });
+  }
+
+  function afterMigration(user){
+    var base = userBase();
     var flagged = false;
     try{ flagged = localStorage.getItem(STORE_UNSYNCED) === '1'; }catch(e){}
     if(getOwner() === user.uid && !flagged){
       // Usual case: this browser already holds this account's copy. Start listening straight away;
-      // the first snapshot brings in anything that changed elsewhere (and costs only the changed reads).
+      // the first snapshot brings in anything that changed elsewhere.
       cloud.last = snapshotMaps();
       cloud.ready = true;
       startListening();
@@ -4728,25 +4832,25 @@
     }
     Promise.all([
       cloud.db.doc(base + '/meta/settings').get(),
-      cloud.db.collection(base + '/receipts').get(),
-      cloud.db.collection(base + '/pending').get()
+      cloud.db.collection(base + '/months').get(),
+      cloud.db.collection(base + '/queue').get()
     ]).then(function(res){
-      var remote = { settings: res[0].exists ? res[0].data() : null, receipts: res[1].docs, pending: res[2].docs };
-      var remoteEmpty = !remote.settings && !remote.receipts.length && !remote.pending.length;
+      var remote = { settings: res[0].exists ? res[0].data() : null, months: docsToMap(res[1].docs), queue: docsToMap(res[2].docs) };
+      var remoteReceiptCount = unpack(remote.months).length;
+      var remoteEmpty = !remote.settings && !Object.keys(remote.months).length && !Object.keys(remote.queue).length;
       var owner = getOwner();
       var localHas = state.receipts.length > 0 || state.pending.length > 0 || state.vendorRules.length > 0;
       var who = user.email || 'your account';
 
-      function useRemote(){
-        cloud.last = { receipts: {}, pending: {}, settings: '' };
-        applyRemote('receipts', remote.receipts);
-        applyRemote('pending', remote.pending);
+      function useRemoteNoFinish(){
+        cloud.last = emptyLast();
+        applyRemote('months', remote.months);
+        applyRemote('queue', remote.queue);
         if(remote.settings) applyRemote('settings', remote.settings);
-        else cloud.last.settings = '';
-        finish();
       }
+      function useRemote(){ useRemoteNoFinish(); finish(); }
       function uploadLocal(){
-        cloud.last = { receipts: {}, pending: {}, settings: '' };
+        cloud.last = emptyLast();
         finish(function(){
           cloudFlush(true);
           var n = state.receipts.length;
@@ -4772,20 +4876,6 @@
         saveLocalOnly();
         finish(function(){ cloudFlush(true); toast('Added ' + added + ' receipt' + (added === 1 ? '' : 's') + ' from this browser to ' + who); });
       }
-      function useRemoteNoFinish(){
-        cloud.last = { receipts: {}, pending: {}, settings: '' };
-        applyRemote('receipts', remote.receipts);
-        applyRemote('pending', remote.pending);
-        if(remote.settings) applyRemote('settings', remote.settings);
-      }
-      function startEmpty(){
-        resetLocalData();
-        if(remoteEmpty) uploadLocal(); else useRemote();
-      }
-      function cancelSignIn(){ cloud.auth.signOut(); toast('Sign-in cancelled. Nothing was changed.'); }
-
-      var unsynced = false;
-      try{ unsynced = localStorage.getItem(STORE_UNSYNCED) === '1'; }catch(e){}
       function pushLocalChanges(){
         // This browser changed things while it couldn't reach the account: its versions win, nothing is removed.
         var mine = state.receipts.slice(), minePending = state.pending.slice();
@@ -4801,10 +4891,24 @@
         saveLocalOnly();
         finish(function(){ cloudFlush(true); });
       }
+      function startEmpty(){
+        resetLocalData();
+        if(remoteEmpty) uploadLocal(); else useRemote();
+      }
+      function cancelSignIn(){ cloud.auth.signOut(); toast('Sign-in cancelled. Nothing was changed.'); }
+      function finish(after){
+        setOwner(user.uid);
+        try{ localStorage.removeItem(STORE_UNSYNCED); }catch(e){}
+        cloud.ready = true;
+        startListening();
+        renderAll();
+        renderAccount();
+        if(after) after();
+      }
 
       if(owner === user.uid){
         if(remoteEmpty && localHas) uploadLocal();
-        else if(unsynced) pushLocalChanges();
+        else if(flagged) pushLocalChanges();
         else useRemote();
       } else if(owner && owner !== user.uid){
         // This browser holds someone else's copy: never mix it in.
@@ -4819,19 +4923,9 @@
           ' that aren’t in an account yet. Copy them, with your categories and rules, into ' + who + '?',
           'Copy to my account', uploadLocal, false, startEmpty, 'Start my account empty', cancelSignIn);
       } else {
-        askConfirm(who + ' already has ' + remote.receipts.length + ' receipt' + (remote.receipts.length === 1 ? '' : 's') +
+        askConfirm(who + ' already has ' + remoteReceiptCount + ' receipt' + (remoteReceiptCount === 1 ? '' : 's') +
           '. This browser also has ' + state.receipts.length + '. Add the ones that aren’t already in your account?',
           'Add them', mergeLocal, false, useRemote, 'Use my account only', useRemote);
-      }
-
-      function finish(after){
-        setOwner(user.uid);
-        try{ localStorage.removeItem(STORE_UNSYNCED); }catch(e){}
-        cloud.ready = true;
-        startListening();
-        renderAll();
-        renderAccount();
-        if(after) after();
       }
     }).catch(function(err){
       console.error(err);
