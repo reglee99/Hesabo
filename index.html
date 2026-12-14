@@ -635,7 +635,7 @@
         </div>
       </div>
 
-      <div class="grid cols-2">
+      <div style="max-width:560px;">
         <div class="panel">
           <form id="receiptForm">
             <div class="field-row">
@@ -662,19 +662,9 @@
               <label for="rNotes">Notes (optional)</label>
               <textarea id="rNotes" rows="2" placeholder="What was this for?"></textarea>
             </div>
-            <div class="field">
-              <label for="rImage">Attach a photo (optional, kept in this browser only)</label>
-              <input type="file" id="rImage" accept="image/*">
-              <div class="hint">Not read automatically — this app doesn't scan receipts. Attach it so you have it on hand while you type in the details above.</div>
-            </div>
             <button type="submit" class="btn">Add to ledger</button>
             <div class="hint" id="shortcutHint" style="margin-top:10px;">Tip: Ctrl+Enter adds it from anywhere in the form.</div>
           </form>
-        </div>
-        <div class="panel" id="addPreviewPanel">
-          <h3>Attached photo</h3>
-          <div id="imgPreviewEmpty" class="empty">No photo attached yet.</div>
-          <img id="imgPreview" style="display:none; max-width:100%; border:1px solid var(--line-soft);">
         </div>
       </div>
     </section>
@@ -877,7 +867,7 @@
         <h3>Account &amp; sync</h3>
         <p style="color:var(--muted); font-size:13.5px; margin-top:0;" id="cloudPanelStatus"></p>
         <p style="color:var(--muted); font-size:13.5px;">Signing in with Google keeps your receipts in your own Firebase project, so they follow you to your phone and other computers. Each person who signs in gets their own separate data. The Excel workbook keeps working as a backup either way.</p>
-        <details>
+        <details id="cloudConfigBox">
           <summary style="cursor:pointer; font-size:13.5px;">Connect a Firebase project</summary>
           <p class="hint">Paste the config block from Firebase (Project settings → Your apps → SDK setup and configuration → Config). It's saved in this browser only. If the app has the config built in, you don't need this.</p>
           <textarea id="cloudConfigText" spellcheck="false" placeholder="const firebaseConfig = { apiKey: &quot;…&quot;, authDomain: &quot;…&quot;, projectId: &quot;…&quot;, appId: &quot;…&quot; };"></textarea>
@@ -1371,23 +1361,6 @@
   }
 
   /* ---------------------------------------------------------- add receipt form ---- */
-  var attachedImage = null;
-  document.getElementById('rImage').addEventListener('change', function(e){
-    var f = e.target.files[0];
-    if(!f){ attachedImage = null; showImgPreview(null); return; }
-    var reader = new FileReader();
-    reader.onload = function(ev){
-      attachedImage = ev.target.result;
-      showImgPreview(attachedImage);
-    };
-    reader.readAsDataURL(f);
-  });
-  function showImgPreview(src){
-    var img = document.getElementById('imgPreview');
-    var empty = document.getElementById('imgPreviewEmpty');
-    if(src){ img.src = src; img.style.display='block'; empty.style.display='none'; }
-    else{ img.style.display='none'; empty.style.display='block'; }
-  }
 
   document.getElementById('rDate').valueAsDate = new Date();
 
@@ -1443,8 +1416,6 @@
     e.target.reset();
     catTouched = false;
     document.getElementById('rDate').valueAsDate = new Date();
-    attachedImage = null;
-    showImgPreview(null);
     populateMonthSelects();
     renderDashboard();
   });
@@ -4931,6 +4902,8 @@
     var resetNote = document.getElementById('resetNote');
     if(resetBtn){ resetBtn.hidden = !!cloud.user; resetNote.hidden = !cloud.user; }
     document.getElementById('cloudForget').hidden = !localStorageHasConfig();
+    // Once a project is connected, the paste-in box is only shown if a pasted config needs removing.
+    document.getElementById('cloudConfigBox').hidden = !!cfg && !localStorageHasConfig();
     if(!cfg){
       box.hidden = true;
       if(panel) panel.innerHTML = 'Not set up. Paste your Firebase config below to turn on sign-in and syncing.';
