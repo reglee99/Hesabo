@@ -653,9 +653,14 @@
 
       <div class="panel" style="margin-bottom:20px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px;">
-          <h3 id="chartTrendTitle" style="margin:0;">Month by month</h3>
-          <select id="trendYear" aria-label="Year for the month-by-month chart" style="width:auto; min-width:90px;"></select>
+          <h3 id="chartLineTitle" style="margin:0;">Spending trend</h3>
+          <select id="trendYear" aria-label="Year for the spending trend" style="width:auto; min-width:90px;"></select>
         </div>
+        <div class="chart-wrap small"><canvas id="chartLine"></canvas></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <h3 id="chartTrendTitle">Month by month</h3>
         <div class="chart-wrap"><canvas id="chartTrend"></canvas></div>
       </div>
 
@@ -2024,7 +2029,7 @@
   document.getElementById('vendorBulkClear').addEventListener('click', function(){ vendorSel = {}; renderVendors(); });
 
   /* ---------------------------------------------------------- dashboard ---- */
-  var charts = { budget:null, category:null, trend:null };
+  var charts = { budget:null, category:null, trend:null, line:null };
   var SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var STORE_DASH_PERIOD = 'ledger_dash_period_v1';
   var STORE_DASH_CATS = 'ledger_dash_cats_v2';
@@ -2413,6 +2418,22 @@
     var tAvg = tAvgMonths.length ? tAvgMonths.reduce(function(s, k){ return s + (tTotals[k] || 0); }, 0) / tAvgMonths.length : 0;
     if(monthlyBudget) sets.push({ type: 'line', stack: 'budgetLine', label: 'Monthly budget', data: tMonths.map(function(){ return monthlyBudget; }), borderColor: '#75705F', borderWidth: 1.5, borderDash: [4, 3], pointRadius: 0, fill: false });
     if(tAvg) sets.push({ type: 'line', stack: 'avgLine', label: 'Average (' + fmtMoney(tAvg) + ')', data: tMonths.map(function(){ return tAvg; }), borderColor: '#B7911F', borderWidth: 1.5, pointRadius: 0, fill: false });
+    // spending trend: total per month as a line
+    document.getElementById('chartLineTitle').textContent = 'Spending trend \u2014 ' + trendYear + scopeSuffix;
+    var lineData = tMonths.map(function(mk){ return sumOf(trendReceipts.filter(function(r){ return r.date.slice(0, 7) === mk; })); });
+    var lineColor = catFilter ? catColor(catFilter) : '#4F7869';
+    var ctxL = document.getElementById('chartLine').getContext('2d');
+    if(charts.line) charts.line.destroy();
+    charts.line = new Chart(ctxL, {
+      type: 'line',
+      data: { labels: SHORT_MONTHS, datasets: [{ label: 'Total spend', data: lineData, borderColor: lineColor, backgroundColor: hexToRgba(lineColor, 0.12), fill: true, tension: 0.25, pointRadius: 3 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, ticks: { callback: chartMoney }, grid: { color: '#DAD5C6' } }, x: { grid: { display: false } } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(i){ return fmtMoney(i.raw); } } } }
+      }
+    });
+
     var ctxT = document.getElementById('chartTrend').getContext('2d');
     if(charts.trend) charts.trend.destroy();
     charts.trend = new Chart(ctxT, {
