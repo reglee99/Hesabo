@@ -467,6 +467,37 @@
     .review-row, .review-head{ grid-template-columns:20px 100px 1fr 90px 130px 1fr 90px 24px; }
   }
 
+
+  /* ---------- dashboard extras ---------- */
+  .grid.cols-4{ grid-template-columns:repeat(4,1fr); }
+  .grid.cols-even{ grid-template-columns:1fr 1fr; }
+  @media (max-width:1100px){ .grid.cols-4{ grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:900px){ .grid.cols-even{ grid-template-columns:1fr; } }
+  .seg{ display:inline-flex; border:1px solid var(--line); }
+  .seg-btn{ background:var(--paper-raised); color:var(--ink-soft); border:none; padding:7px 14px; font-size:13px; font-weight:500; font-family:inherit; cursor:pointer; }
+  .seg-btn + .seg-btn{ border-left:1px solid var(--line); }
+  .seg-btn.active{ background:var(--ink); color:var(--white); }
+  select[hidden]{ display:none; }
+  .multi-actions{ display:inline-flex; gap:12px; white-space:nowrap; }
+  .dash-table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+  .dash-table th{ text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); font-weight:600; padding:6px 8px; border-bottom:1px solid var(--line); }
+  .dash-table td{ padding:8px; border-bottom:1px solid var(--line-soft); vertical-align:top; }
+  .dash-table tfoot td{ font-weight:600; border-bottom:none; border-top:1px solid var(--line); }
+  .dash-table .num{ text-align:right; }
+  .dash-table .swatch{ display:inline-block; width:10px; height:10px; margin-right:8px; vertical-align:baseline; }
+  .dash-table .neg{ color:#A85434; }
+  .dash-table .muted-row td{ color:var(--muted); }
+  .dash-table .tiny{ font-size:11.5px; color:var(--muted); margin-top:2px; }
+  .dash-table .tiny.up{ color:#A85434; }
+  .dash-table .tiny.down{ color:#4F7869; }
+  .dash-table .empty{ color:var(--muted); text-align:center; padding:16px; }
+  .meter{ height:4px; background:var(--line-soft); margin-top:5px; margin-left:auto; max-width:120px; }
+  .meter span{ display:block; height:100%; background:#4F7869; }
+  .meter.over span{ background:#A85434; }
+  .strip-list{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  .strip-chip{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:var(--paper-raised); padding:4px 4px 4px 10px; font-size:13px; }
+  .strip-chip button{ background:none; border:none; color:var(--muted); cursor:pointer; font-size:15px; line-height:1; padding:2px 6px; }
+  .strip-chip button:hover{ color:#A85434; }
   /* ---------- account ---------- */
   .acct{ border-top:1px solid rgba(255,255,255,0.15); padding-top:14px; font-size:12px; color:#9FB0AB; }
   .acct[hidden]{ display:none; }
@@ -503,6 +534,14 @@
     .view-head h1{ font-size:26px; }
     .panel{ padding:16px; }
     .grid.cols-2, .grid.cols-3{ grid-template-columns:1fr; }
+    .grid.cols-4{ grid-template-columns:1fr 1fr; gap:12px; }
+    .view-head .toolbar{ flex-wrap:wrap; }
+    .dash-table{ white-space:normal !important; display:table !important; }
+    .dash-table td, .dash-table th{ padding:7px 4px; }
+    .dash-table{ font-size:13px; }
+    #dashCatTable th:nth-child(3), #dashCatTable td:nth-child(3), #dashCatTable th:nth-child(6), #dashCatTable td:nth-child(6){ display:none; }
+    .dash-table .swatch{ margin-right:5px; }
+    .stat{ padding:14px; }
     .keybar{ display:none !important; }
     table{ display:block; overflow-x:auto; white-space:nowrap; }
     .stat .value{ font-size:22px; }
@@ -574,36 +613,31 @@
       <div class="view-head">
         <div>
           <h1>Dashboard</h1>
-          <p>Where the month stands, category by category.</p>
+          <p id="dashIntro">Where the month stands, category by category.</p>
         </div>
         <div class="toolbar" style="margin:0;">
-          <select id="monthSelect"></select>
+          <div class="seg" id="dashPeriod" role="group" aria-label="Show a month or a whole year">
+            <button type="button" class="seg-btn active" data-period="month" aria-pressed="true">Month</button>
+            <button type="button" class="seg-btn" data-period="year" aria-pressed="false">Year</button>
+          </div>
+          <select id="monthSelect" aria-label="Month"></select>
+          <select id="yearSelect" aria-label="Year" hidden></select>
           <div class="multi" id="dashCatMulti">
             <button type="button" class="multi-btn" id="dashCatBtn" aria-haspopup="true" aria-expanded="false" aria-controls="dashCatPanel">All categories</button>
             <div class="multi-panel" id="dashCatPanel" hidden>
-              <div class="multi-head"><span id="dashCatHint">Showing all. Tick the ones you want.</span><button type="button" class="link" id="dashCatClear">Show all</button></div>
+              <div class="multi-head"><span id="dashCatHint">Showing all.</span>
+                <span class="multi-actions"><button type="button" class="link" id="dashCatAll">Select all</button><button type="button" class="link" id="dashCatNone">Unselect all</button></span></div>
               <div id="dashCatList"></div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="grid cols-3" style="margin-bottom:20px;">
-        <div class="stat" id="statSpent">
-          <div class="label" id="statSpentLabel">Spent this month</div>
-          <div class="value mono">$0.00</div>
-          <div class="sub">&nbsp;</div>
-        </div>
-        <div class="stat" id="statRemaining">
-          <div class="label">Budget remaining</div>
-          <div class="value mono">$0.00</div>
-          <div class="sub">&nbsp;</div>
-        </div>
-        <div class="stat" id="statOver">
-          <div class="label" id="statOverLabel">Categories over budget</div>
-          <div class="value mono">0</div>
-          <div class="sub">&nbsp;</div>
-        </div>
+      <div class="grid cols-4" style="margin-bottom:20px;">
+        <div class="stat" id="statSpent"><div class="label">Spent this month</div><div class="value mono">$0.00</div><div class="sub">&nbsp;</div></div>
+        <div class="stat" id="statRemaining"><div class="label">Budget remaining</div><div class="value mono">$0.00</div><div class="sub">&nbsp;</div></div>
+        <div class="stat" id="statAvg"><div class="label">Average month</div><div class="value mono">$0.00</div><div class="sub">&nbsp;</div></div>
+        <div class="stat" id="statOver"><div class="label">Categories over budget</div><div class="value mono">0</div><div class="sub">&nbsp;</div></div>
       </div>
 
       <div class="grid cols-2" style="margin-bottom:20px;">
@@ -617,12 +651,32 @@
         </div>
       </div>
 
-      <div class="panel">
+      <div class="panel" style="margin-bottom:20px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px;">
-          <h3 id="chartTrendTitle" style="margin:0;">Spending trend</h3>
-          <select id="trendYear" aria-label="Year for spending trend" style="width:auto; min-width:90px;"></select>
+          <h3 id="chartTrendTitle" style="margin:0;">Month by month</h3>
+          <select id="trendYear" aria-label="Year for the month-by-month chart" style="width:auto; min-width:90px;"></select>
         </div>
-        <div class="chart-wrap small"><canvas id="chartTrend"></canvas></div>
+        <div class="chart-wrap"><canvas id="chartTrend"></canvas></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <h3 id="dashCatTableTitle">By category</h3>
+        <table class="dash-table" id="dashCatTable">
+          <thead><tr><th>Category</th><th class="num">Spent</th><th class="num">Budget</th><th class="num">Left</th><th class="num" id="dashAvgHead">12-mo avg</th><th class="num">Share</th></tr></thead>
+          <tbody id="dashCatBody"></tbody>
+          <tfoot id="dashCatFoot"></tfoot>
+        </table>
+      </div>
+
+      <div class="grid cols-even">
+        <div class="panel">
+          <h3 id="dashVendorTitle">Top vendors</h3>
+          <table class="dash-table"><thead><tr><th>Vendor</th><th class="num">Receipts</th><th class="num">Total</th></tr></thead><tbody id="dashVendorBody"></tbody></table>
+        </div>
+        <div class="panel">
+          <h3 id="dashBigTitle">Largest purchases</h3>
+          <table class="dash-table"><thead><tr><th>Date</th><th>Vendor</th><th class="num">Amount</th></tr></thead><tbody id="dashBigBody"></tbody></table>
+        </div>
       </div>
     </section>
 
@@ -812,6 +866,17 @@
             </form>
           </div>
         </div>
+      </div>
+
+      <div class="panel" style="margin-top:20px;" id="vendorStripPanel">
+        <h3>Text to ignore in vendor names</h3>
+        <p style="color:var(--muted); font-size:13.5px; margin-top:0;">Bank descriptions often carry words that aren't the store, like "NON PIN" or "DEBIT CARD PURCHASE". Add them here and they're dropped when Hesabo works out a vendor name, so "NON PIN WALMART 1234" becomes "Walmart". Case and punctuation don't matter. Vendor rules still see the full bank text.</p>
+        <form id="vendorStripForm" style="display:flex; gap:8px; flex-wrap:wrap; max-width:520px;">
+          <input type="text" id="vendorStripInput" placeholder="e.g. NON PIN" autocomplete="off" aria-label="Text to ignore" style="flex:1; min-width:180px;">
+          <button type="submit" class="btn secondary">Add</button>
+        </form>
+        <div class="strip-list" id="vendorStripList"></div>
+        <div class="hint" id="vendorStripEmpty">Nothing ignored yet.</div>
       </div>
     </section>
 
@@ -1007,6 +1072,7 @@
   var STORE_CATEGORIES = 'ledger_categories_v1';
   var STORE_VENDOR_RULES = 'ledger_vendor_rules_v1';
   var STORE_PENDING = 'ledger_pending_import_v1';
+  var STORE_VENDOR_STRIP = 'ledger_vendor_strip_v1';
 
   var CAT_COLORS = ['#4F7869','#A85434','#B7911F','#5B6EA8','#8A5FA0','#3C8C8C','#A0704A','#6B8E4E','#B05C7E','#4E7C9C'];
 
@@ -1014,6 +1080,7 @@
     receipts: [],
     categories: [],
     vendorRules: [],
+    vendorStrip: [],
     fileHandle: null,
     fileName: null,
     pending: [],
@@ -1053,6 +1120,8 @@
       state.receipts = r ? JSON.parse(r) : [];
       state.categories = c ? JSON.parse(c) : defaultCategories();
       state.vendorRules = vr ? JSON.parse(vr) : [];
+      var vs = localStorage.getItem(STORE_VENDOR_STRIP);
+      state.vendorStrip = vs ? JSON.parse(vs) : [];
       if(pend){
         var parsedPending = JSON.parse(pend);
         state.pending = parsedPending.rows || [];
@@ -1082,6 +1151,7 @@
       localStorage.setItem(STORE_RECEIPTS, JSON.stringify(state.receipts));
       localStorage.setItem(STORE_CATEGORIES, JSON.stringify(state.categories));
       localStorage.setItem(STORE_VENDOR_RULES, JSON.stringify(state.vendorRules));
+      localStorage.setItem(STORE_VENDOR_STRIP, JSON.stringify(state.vendorStrip || []));
     }catch(e){
       storageOK = false;
       showStorageBanner();
@@ -1291,7 +1361,7 @@
     });
     if(name === 'dashboard') renderDashboard();
     if(name === 'receipts') renderReceiptTable();
-    if(name === 'categories'){ renderCategoryList(); renderVendorRules(); }
+    if(name === 'categories'){ renderCategoryList(); renderVendorRules(); renderVendorStrip(); }
     if(name === 'review') renderReviewList();
     if(name === 'vendors') renderVendors();
   }
@@ -1519,6 +1589,62 @@
     stopEditingRule();
     e.target.reset();
     renderVendorRules();
+  });
+
+
+  /* ---- text to ignore in vendor names ---- */
+  function renderVendorStrip(){
+    var list = document.getElementById('vendorStripList');
+    if(!list) return;
+    var items = state.vendorStrip || [];
+    document.getElementById('vendorStripEmpty').hidden = items.length > 0;
+    list.innerHTML = '';
+    items.forEach(function(t){
+      var chip = document.createElement('span');
+      chip.className = 'strip-chip';
+      chip.innerHTML = '<span class="mono">' + escapeHtml(t) + '</span><button type="button" aria-label="Stop ignoring ' + escapeHtml(t) + '">×</button>';
+      chip.querySelector('button').addEventListener('click', function(){
+        state.vendorStrip = state.vendorStrip.filter(function(x){ return x !== t; });
+        persist();
+        renderVendorStrip();
+        toast('"' + t + '" will be kept in vendor names again');
+      });
+      list.appendChild(chip);
+    });
+  }
+  document.getElementById('vendorStripForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var input = document.getElementById('vendorStripInput');
+    var t = input.value.trim();
+    if(!t || !stripPattern(t)) return;
+    if(state.vendorStrip.some(function(x){ return x.toLowerCase() === t.toLowerCase(); })){ toast('Already ignoring "' + t + '"'); return; }
+    state.vendorStrip.push(t);
+    input.value = '';
+    persist();
+    renderVendorStrip();
+    // Rows still waiting for review pick it up right away.
+    var pendingFixed = 0;
+    if(state.pending.length){
+      refillPending();
+      state.pending.forEach(function(r){
+        var v = stripVendorText(r.vendor);
+        if(v && v !== r.vendor){ r.vendor = v; pendingFixed++; }
+      });
+      persistPending();
+      updateReviewNav();
+      if(document.getElementById('view-review').classList.contains('active')) renderReviewList();
+    }
+    // Existing receipts: offer, with undo.
+    var re = stripPattern(t);
+    var hits = state.receipts.filter(function(r){ re.lastIndex = 0; return re.test(r.vendor || '') && stripVendorText(r.vendor); });
+    if(!hits.length){ toast('"' + t + '" will be left out of vendor names'); return; }
+    askConfirm(hits.length + ' receipt' + (hits.length === 1 ? ' has' : 's have') + ' "' + t + '" in the vendor name. Remove it from ' + (hits.length === 1 ? 'that one' : 'those') + ' too?',
+      'Remove it', function(){
+        var ids = hits.map(function(r){ return r.id; });
+        bulkChange(ids, function(){
+          hits.forEach(function(r){ var v = stripVendorText(r.vendor); if(v) r.vendor = v; });
+        }, 'Cleaned ' + hits.length + ' vendor name' + (hits.length === 1 ? '' : 's'));
+      }, false, function(){ toast('Only new imports will leave out "' + t + '"'); }, 'Leave them');
   });
 
   var editingRuleIndex = null;
@@ -1899,38 +2025,78 @@
 
   /* ---------------------------------------------------------- dashboard ---- */
   var charts = { budget:null, category:null, trend:null };
+  var SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var STORE_DASH_PERIOD = 'ledger_dash_period_v1';
+  var STORE_DASH_CATS = 'ledger_dash_cats_v2';
+  var dashPeriod = { mode: 'month', year: 0 };
+  try{ var dp = JSON.parse(localStorage.getItem(STORE_DASH_PERIOD)); if(dp && (dp.mode === 'month' || dp.mode === 'year')) dashPeriod = dp; }catch(e){}
+  function saveDashPeriod(){ try{ localStorage.setItem(STORE_DASH_PERIOD, JSON.stringify(dashPeriod)); }catch(e){} }
+
   document.getElementById('monthSelect').addEventListener('change', renderDashboard);
-  // Dashboard category picker: tick any number of categories; none (or all) ticked means everything.
-  var dashCats = [];
-  try{ dashCats = JSON.parse(localStorage.getItem('ledger_dash_cats_v1')) || []; }catch(e){ dashCats = []; }
-  function saveDashCats(){ try{ localStorage.setItem('ledger_dash_cats_v1', JSON.stringify(dashCats)); }catch(e){} }
+  document.getElementById('yearSelect').addEventListener('change', function(){
+    dashPeriod.year = parseInt(this.value, 10) || 0; saveDashPeriod(); renderDashboard();
+  });
+  document.getElementById('trendYear').addEventListener('change', renderDashboard);
+  Array.prototype.forEach.call(document.querySelectorAll('#dashPeriod .seg-btn'), function(b){
+    b.addEventListener('click', function(){
+      if(dashPeriod.mode === b.dataset.period) return;
+      dashPeriod.mode = b.dataset.period;
+      if(dashPeriod.mode === 'year' && !dashPeriod.year){
+        dashPeriod.year = parseInt((document.getElementById('monthSelect').value || '').slice(0, 4), 10) || new Date().getFullYear();
+      }
+      saveDashPeriod();
+      renderDashboard();
+    });
+  });
+
+  // Category picker. Ticked = shown. None ticked, or all ticked, means everything.
+  // Saved as { ticked, known }: a category added later starts ticked if most were ticked when you last chose.
+  var dashPick = null;
+  try{ dashPick = JSON.parse(localStorage.getItem(STORE_DASH_CATS)); }catch(e){ dashPick = null; }
+  if(!dashPick){
+    try{
+      var oldPick = JSON.parse(localStorage.getItem('ledger_dash_cats_v1'));
+      if(oldPick && oldPick.length) dashPick = { ticked: oldPick, known: null };
+    }catch(e){}
+  }
+  function allCatNames(){ return state.categories.map(function(c){ return c.name; }); }
+  function tickedCats(){
+    var all = allCatNames();
+    if(!dashPick) return all;
+    var known = dashPick.known || all;
+    var newOn = dashPick.ticked.length * 2 >= known.length;
+    return all.filter(function(n){ return dashPick.ticked.indexOf(n) > -1 || (known.indexOf(n) === -1 && newOn); });
+  }
+  function setTicked(list){
+    dashPick = { ticked: list, known: allCatNames() };
+    try{ localStorage.setItem(STORE_DASH_CATS, JSON.stringify(dashPick)); }catch(e){}
+  }
   function dashSelection(){
-    var valid = dashCats.filter(function(n){ return state.categories.some(function(c){ return c.name === n; }); });
-    if(!valid.length || valid.length === state.categories.length) return null;
-    return state.categories.map(function(c){ return c.name; }).filter(function(n){ return valid.indexOf(n) > -1; });
+    var t = tickedCats();
+    if(!t.length || t.length === state.categories.length) return null;
+    return t;
   }
   function dashScopeLabel(sel){
     if(!sel) return '';
     if(sel.length <= 3) return sel.join(', ');
-    return sel.length + ' categories';
+    var hidden = state.categories.length - sel.length;
+    return hidden <= 2 ? 'All but ' + allCatNames().filter(function(n){ return sel.indexOf(n) === -1; }).join(', ') : sel.length + ' categories';
   }
   function renderDashCatPicker(){
     var list = document.getElementById('dashCatList');
     if(!list) return;
-    var sel = dashSelection();
+    var t = tickedCats();
     list.innerHTML = '';
     state.categories.forEach(function(c){
       var lab = document.createElement('label');
-      var on = !!sel && sel.indexOf(c.name) > -1;
+      var on = t.indexOf(c.name) > -1;
       lab.innerHTML = '<input type="checkbox"' + (on ? ' checked' : '') + '><span class="swatch" style="background:' + catColor(c.name) + '"></span><span>' + escapeHtml(c.name) + '</span>';
       lab.querySelector('input').addEventListener('change', function(e){
-        dashCats = dashCats.filter(function(n){ return n !== c.name && state.categories.some(function(x){ return x.name === n; }); });
-        if(e.target.checked) dashCats.push(c.name);
-        if(dashCats.length === state.categories.length) dashCats = [];
-        saveDashCats();
+        var now = tickedCats().filter(function(n){ return n !== c.name; });
+        if(e.target.checked) now.push(c.name);
+        setTicked(allCatNames().filter(function(n){ return now.indexOf(n) > -1; }));
         updateDashCatButton();
         renderDashboard();
-        if(!dashSelection()) Array.prototype.forEach.call(list.querySelectorAll('input'), function(i){ i.checked = false; });
       });
       list.appendChild(lab);
     });
@@ -1938,11 +2104,12 @@
   }
   function updateDashCatButton(){
     var sel = dashSelection();
+    var t = tickedCats();
     var btn = document.getElementById('dashCatBtn');
     btn.textContent = sel ? dashScopeLabel(sel) : 'All categories';
     btn.title = sel ? sel.join(', ') : 'All categories';
-    document.getElementById('dashCatHint').textContent = sel ? 'Showing ' + sel.length + ' of ' + state.categories.length + '.' : 'Showing all. Tick the ones you want.';
-    document.getElementById('dashCatClear').style.visibility = sel ? 'visible' : 'hidden';
+    document.getElementById('dashCatHint').textContent = sel ? 'Showing ' + sel.length + ' of ' + state.categories.length + '.'
+      : t.length ? 'Showing all. Untick any to hide them.' : 'None ticked, so showing all.';
   }
   function setDashCatPanel(open){
     var panel = document.getElementById('dashCatPanel');
@@ -1954,11 +2121,11 @@
   document.getElementById('dashCatBtn').addEventListener('click', function(){
     setDashCatPanel(document.getElementById('dashCatPanel').hidden);
   });
-  document.getElementById('dashCatClear').addEventListener('click', function(){
-    dashCats = [];
-    saveDashCats();
-    renderDashCatPicker();
-    renderDashboard();
+  document.getElementById('dashCatAll').addEventListener('click', function(){
+    setTicked(allCatNames()); renderDashCatPicker(); renderDashboard();
+  });
+  document.getElementById('dashCatNone').addEventListener('click', function(){
+    setTicked([]); renderDashCatPicker(); renderDashboard();
   });
   document.addEventListener('mousedown', function(e){
     var wrap = document.getElementById('dashCatMulti');
@@ -1970,172 +2137,375 @@
   document.getElementById('dashCatMulti').addEventListener('focusout', function(e){
     if(!this.contains(e.relatedTarget) && e.relatedTarget) setDashCatPanel(false);
   });
-  document.getElementById('trendYear').addEventListener('change', renderDashboard);
+
+  /* ---- helpers for periods and averages ---- */
+  function amt(r){ return Number(r.amount) || 0; }
+  function sumOf(list){ return list.reduce(function(s, r){ return s + amt(r); }, 0); }
+  function addMonths(key, n){
+    var y = parseInt(key.slice(0, 4), 10), m = parseInt(key.slice(5, 7), 10) - 1 + n;
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    return y + '-' + String(m + 1).padStart(2, '0');
+  }
+  function firstDataMonth(){
+    var first = '';
+    state.receipts.forEach(function(r){ var k = (r.date || '').slice(0, 7); if(/^\d{4}-\d{2}$/.test(k) && (!first || k < first)) first = k; });
+    return first;
+  }
+  function monthTotals(filter){
+    var t = {};
+    state.receipts.forEach(function(r){
+      if(filter && !filter(r)) return;
+      var k = (r.date || '').slice(0, 7);
+      t[k] = (t[k] || 0) + amt(r);
+    });
+    return t;
+  }
+  // Months from `from` to `to` inclusive (YYYY-MM).
+  function monthRange(from, to){
+    var out = [];
+    if(!from || !to || from > to) return out;
+    for(var k = from; k <= to && out.length < 600; k = addMonths(k, 1)) out.push(k);
+    return out;
+  }
+  // Average of the 12 months before `month` (fewer if you started tracking more recently).
+  function priorAverage(month, filter){
+    var first = firstDataMonth();
+    if(!first) return null;
+    var start = addMonths(month, -12), end = addMonths(month, -1);
+    if(first > start) start = first;
+    var months = monthRange(start, end);
+    if(!months.length) return null;
+    var t = monthTotals(filter);
+    var total = months.reduce(function(s, k){ return s + (t[k] || 0); }, 0);
+    return { avg: total / months.length, months: months.length };
+  }
+  // The months of a year that count: from your first receipt (if it's in that year) through this month (if it's this year).
+  function yearWindow(year){
+    var now = monthKey(new Date());
+    var from = year + '-01', to = year + '-12';
+    var first = firstDataMonth();
+    if(first && first.slice(0, 4) === String(year) && first > from) from = first;
+    if(now.slice(0, 4) === String(year)) to = now;
+    if(to < from) to = from;
+    return monthRange(from, to);
+  }
+  // For averages, leave out the month in progress (unless it's all there is).
+  function completedMonths(months){
+    var now = monthKey(new Date());
+    var done = months.filter(function(k){ return k < now; });
+    return done.length ? done : months;
+  }
+  function rangeLabel(months){
+    if(!months.length) return '';
+    var a = SHORT_MONTHS[parseInt(months[0].slice(5), 10) - 1], b = SHORT_MONTHS[parseInt(months[months.length - 1].slice(5), 10) - 1];
+    return months.length === 1 ? a : a + '–' + b;
+  }
+  function pctDiff(a, b){ return b ? Math.round((a - b) / Math.abs(b) * 100) : null; }
+  function setStat(id, label, value, sub, tone){
+    var el = document.getElementById(id);
+    el.querySelector('.label').textContent = label;
+    el.querySelector('.value').textContent = value;
+    el.querySelector('.sub').textContent = sub || ' ';
+    el.classList.toggle('warn', tone === 'warn');
+    el.classList.toggle('good', tone === 'good');
+  }
+  function dataYears(){
+    var set = {};
+    set[new Date().getFullYear()] = true;
+    state.receipts.forEach(function(r){ var y = parseInt((r.date || '').slice(0, 4), 10); if(y) set[y] = true; });
+    return Object.keys(set).map(Number).sort(function(a, b){ return b - a; });
+  }
+  function fillYearSelect(sel, chosen){
+    var years = dataYears();
+    if(years.indexOf(chosen) === -1){ years.push(chosen); years.sort(function(a, b){ return b - a; }); }
+    sel.innerHTML = '';
+    years.forEach(function(y){ var o = document.createElement('option'); o.value = String(y); o.textContent = String(y); sel.appendChild(o); });
+    sel.value = String(chosen);
+  }
+  var chartMoney = function(v){ return '$' + Number(v).toLocaleString(); };
 
   function renderDashboard(){
-    var month = document.getElementById('monthSelect').value;
-    var sel = dashSelection();                          // null = everything
+    var isYear = dashPeriod.mode === 'year';
+    var month = document.getElementById('monthSelect').value || monthKey(new Date());
+    var year = isYear ? (dashPeriod.year || new Date().getFullYear()) : parseInt(month.slice(0, 4), 10);
+    var sel = dashSelection();
     var inScope = function(name){ return !sel || sel.indexOf(name) > -1; };
-    var catFilter = sel && sel.length === 1 ? sel[0] : '';   // exactly one: the single-category views
+    var scopeFilter = sel ? function(r){ return inScope(r.category); } : null;
+    var catFilter = sel && sel.length === 1 ? sel[0] : '';
     var scopeLabel = dashScopeLabel(sel);
-    var monthReceipts = state.receipts.filter(function(r){ return (r.date||'').slice(0,7) === month; });
+    var scopeSuffix = scopeLabel ? ' — ' + scopeLabel : '';
+
+    // toolbar
+    Array.prototype.forEach.call(document.querySelectorAll('#dashPeriod .seg-btn'), function(b){
+      var on = b.dataset.period === dashPeriod.mode;
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.getElementById('monthSelect').hidden = isYear;
+    var ySel = document.getElementById('yearSelect');
+    ySel.hidden = !isYear;
+    if(isYear) fillYearSelect(ySel, year);
+    document.getElementById('dashIntro').textContent = isYear ? 'The whole year at a glance, with budgets counted for the months so far.' : 'Where the month stands, category by category.';
+
+    // the period
+    var months = isYear ? yearWindow(year) : [month];
+    var periodName = isYear ? String(year) : monthLabel(month);
+    var inPeriod = function(r){ var k = (r.date || '').slice(0, 7); return isYear ? k.slice(0, 4) === String(year) : k === month; };
+    var periodReceipts = state.receipts.filter(inPeriod);
+    var scoped = periodReceipts.filter(function(r){ return inScope(r.category); });
+    var nBudgetMonths = isYear ? months.length : 1;
 
     var byCat = {};
     state.categories.forEach(function(c){ byCat[c.name] = 0; });
-    monthReceipts.forEach(function(r){
-      byCat[r.category] = (byCat[r.category]||0) + (Number(r.amount)||0);
+    var uncategorized = 0;
+    periodReceipts.forEach(function(r){
+      if(r.category && byCat.hasOwnProperty(r.category)) byCat[r.category] += amt(r);
+      else uncategorized += amt(r);
     });
-
     var activeCategories = state.categories.filter(function(c){ return inScope(c.name); });
-    var scopedReceipts = sel ? monthReceipts.filter(function(r){ return inScope(r.category); }) : monthReceipts;
+    var budgetOf = function(c){ return (Number(c.budget) || 0) * nBudgetMonths; };
 
-    var totalSpent = scopedReceipts.reduce(function(s,r){ return s + (Number(r.amount)||0); }, 0);
-    var totalBudget = activeCategories.reduce(function(s,c){ return s + (Number(c.budget)||0); }, 0);
+    var totalSpent = sumOf(scoped);
+    var totalBudget = activeCategories.reduce(function(s, c){ return s + budgetOf(c); }, 0);
     var remaining = totalBudget - totalSpent;
-    var overCount = activeCategories.filter(function(c){ return (byCat[c.name]||0) > c.budget && c.budget > 0; }).length;
+    var overCount = activeCategories.filter(function(c){ return budgetOf(c) > 0 && byCat[c.name] > budgetOf(c); }).length;
 
-    document.getElementById('statSpentLabel').textContent = scopeLabel ? 'Spent this month — ' + scopeLabel : 'Spent this month';
-    document.getElementById('statSpent').querySelector('.value').textContent = fmtMoney(totalSpent);
-    document.getElementById('statSpent').querySelector('.sub').textContent = scopedReceipts.length + ' receipt' + (scopedReceipts.length===1?'':'s');
-
-    var remStat = document.getElementById('statRemaining');
-    remStat.querySelector('.value').textContent = fmtMoney(Math.abs(remaining));
-    remStat.querySelector('.sub').textContent = remaining < 0 ? 'over the ' + fmtMoney(totalBudget) + ' budget' : 'of ' + fmtMoney(totalBudget) + ' budgeted';
-    remStat.classList.toggle('warn', remaining < 0);
-    remStat.classList.toggle('good', remaining >= 0);
-
-    var overStat = document.getElementById('statOver');
-    var overLabel = document.getElementById('statOverLabel');
-    if(catFilter){
-      var avg = scopedReceipts.length ? totalSpent / scopedReceipts.length : 0;
-      overLabel.textContent = 'Receipts this month';
-      overStat.querySelector('.value').textContent = String(scopedReceipts.length);
-      overStat.querySelector('.sub').textContent = scopedReceipts.length ? 'averaging ' + fmtMoney(avg) + ' each' : 'none logged yet';
-      overStat.classList.remove('warn','good');
+    // 1. spent
+    setStat('statSpent', (isYear ? 'Spent in ' + year : 'Spent this month') + scopeSuffix, fmtMoney(totalSpent),
+      scoped.length + ' receipt' + (scoped.length === 1 ? '' : 's') + (isYear && months.length ? ' · ' + rangeLabel(months) : ''));
+    // 2. budget remaining
+    setStat('statRemaining', remaining < 0 ? 'Over budget' : 'Budget remaining', fmtMoney(Math.abs(remaining)),
+      totalBudget ? (remaining < 0 ? 'over the ' : 'of ') + fmtMoney(totalBudget) + (isYear ? ' budgeted for ' + rangeLabel(months) : ' budgeted') : 'no budgets set',
+      totalBudget ? (remaining < 0 ? 'warn' : 'good') : '');
+    // 3. average per month
+    if(isYear){
+      var avgMonths = completedMonths(months), at = monthTotals(scopeFilter);
+      var avgYear = avgMonths.length ? avgMonths.reduce(function(s, k){ return s + (at[k] || 0); }, 0) / avgMonths.length : 0;
+      var prev = yearWindow(year - 1).filter(function(k){ return k >= (firstDataMonth() || k); });
+      var prevTotals = monthTotals(scopeFilter);
+      var prevSpent = prev.reduce(function(s, k){ return s + (prevTotals[k] || 0); }, 0);
+      var prevHas = state.receipts.some(function(r){ return (r.date || '').slice(0, 4) === String(year - 1); });
+      var sub3 = rangeLabel(avgMonths) + (avgMonths.length < months.length ? ' (this month isn\u2019t over yet)' : '');
+      if(prevHas && prev.length){
+        var prevAvg = prevSpent / prev.length, d3 = pctDiff(avgYear, prevAvg);
+        sub3 = fmtMoney(prevAvg) + '/mo in ' + (year - 1) + (d3 === null ? '' : ' (' + (d3 > 0 ? '+' : '') + d3 + '%)');
+      }
+      setStat('statAvg', 'Average per month' + (avgMonths.length < months.length ? ' (' + rangeLabel(avgMonths) + ')' : ''), fmtMoney(avgYear), sub3);
     } else {
-      overLabel.textContent = 'Categories over budget';
-      overStat.querySelector('.value').textContent = String(overCount);
-      overStat.querySelector('.sub').textContent = (overCount ? 'needs a look' : 'all within budget') + (sel ? ' (of the ' + sel.length + ' shown)' : '');
-      overStat.classList.toggle('warn', overCount > 0);
-      overStat.classList.toggle('good', overCount === 0);
+      var pa = priorAverage(month, scopeFilter);
+      if(!pa){
+        setStat('statAvg', 'Average month', '—', 'not enough history yet');
+      } else {
+        var isNow = month === monthKey(new Date());
+        var compareTo = totalSpent;
+        if(isNow){
+          var today = new Date(), dim = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+          compareTo = today.getDate() >= 3 ? totalSpent / today.getDate() * dim : null;   // too early to project
+        }
+        var d = compareTo === null ? null : pctDiff(compareTo, pa.avg);
+        var sub = isNow
+          ? (compareTo === null ? 'too early in the month to compare' : 'on pace for ' + fmtMoney(compareTo) + ' (' + (d >= 0 ? '+' : '') + d + '%)')
+          : d === null ? 'over the last ' + pa.months + ' month' + (pa.months === 1 ? '' : 's')
+          : 'this month: ' + Math.abs(d) + '% ' + (d >= 0 ? 'above' : 'below');
+        setStat('statAvg', 'Average month' + (pa.months < 12 ? ' (last ' + pa.months + ')' : ' (last 12)'), fmtMoney(pa.avg), sub,
+          d === null ? '' : d > 10 ? 'warn' : d < -10 ? 'good' : '');
+      }
+    }
+    // 4. over budget / single category detail
+    if(catFilter){
+      var each = scoped.length ? totalSpent / scoped.length : 0;
+      setStat('statOver', isYear ? 'Receipts in ' + year : 'Receipts this month', String(scoped.length),
+        scoped.length ? 'averaging ' + fmtMoney(each) + ' each' : 'none logged yet');
+    } else {
+      setStat('statOver', 'Categories over budget', String(overCount),
+        (overCount ? 'needs a look' : 'all within budget') + (sel ? ' (of the ' + sel.length + ' shown)' : ''), overCount ? 'warn' : 'good');
     }
 
-    // budget vs actual chart — scoped to the filtered category when one is picked
-    document.getElementById('chartBudgetTitle').textContent = scopeLabel ? 'Budget vs. actual — ' + scopeLabel : 'Budget vs. actual';
-    var labels = activeCategories.map(function(c){ return c.name; });
-    var actuals = activeCategories.map(function(c){ return byCat[c.name]||0; });
-    var budgets = activeCategories.map(function(c){ return c.budget||0; });
-    var barColors = activeCategories.map(function(c){ return (byCat[c.name]||0) > c.budget && c.budget>0 ? '#A85434' : '#4F7869'; });
-
+    // budget vs actual
+    document.getElementById('chartBudgetTitle').textContent = 'Budget vs. actual' + (isYear ? ' — ' + year : '') + scopeSuffix;
     var ctxB = document.getElementById('chartBudget').getContext('2d');
     if(charts.budget) charts.budget.destroy();
     charts.budget = new Chart(ctxB, {
-      type:'bar',
-      data:{
-        labels: labels,
-        datasets:[
-          {label:'Actual', data:actuals, backgroundColor:barColors, borderRadius:2, maxBarThickness:26},
-          {label:'Budget', data:budgets, backgroundColor:'#00000000', borderColor:'#75705F', borderWidth:1.5, type:'line', pointRadius:0, borderDash:[4,3]}
+      type: 'bar',
+      data: {
+        labels: activeCategories.map(function(c){ return c.name; }),
+        datasets: [
+          { label: 'Actual', data: activeCategories.map(function(c){ return byCat[c.name]; }),
+            backgroundColor: activeCategories.map(function(c){ return budgetOf(c) > 0 && byCat[c.name] > budgetOf(c) ? '#A85434' : '#4F7869'; }), borderRadius: 2, maxBarThickness: 26 },
+          { label: isYear ? 'Budget (' + rangeLabel(months) + ')' : 'Budget', data: activeCategories.map(budgetOf), backgroundColor: '#00000000', borderColor: '#75705F', borderWidth: 1.5, type: 'line', pointRadius: 0, borderDash: [4, 3] }
         ]
       },
-      options:{
-        responsive:true, maintainAspectRatio:false,
-        scales:{ y:{ beginAtZero:true, ticks:{ callback:function(v){ return '$'+v; } }, grid:{color:'#DAD5C6'} }, x:{ grid:{display:false} } },
-        plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12, font:{size:11} } } }
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, ticks: { callback: chartMoney }, grid: { color: '#DAD5C6' } }, x: { grid: { display: false } } },
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
       }
     });
 
+    // where it went / single-category detail
     var ctxC = document.getElementById('chartCategory').getContext('2d');
     if(charts.category) charts.category.destroy();
-
+    charts.category = null;
     if(catFilter){
-      // single category: show daily spend within the selected month instead of a one-slice doughnut
-      document.getElementById('chartCategoryTitle').textContent = 'Daily spend — ' + catFilter;
-      var parts = (month||monthKey(new Date())).split('-');
-      var y = parseInt(parts[0],10), m = parseInt(parts[1],10);
-      var daysInMonth = new Date(y, m, 0).getDate();
-      var dayLabels = [], dayData = [];
-      for(var d=1; d<=daysInMonth; d++){
-        var dateStr = y + '-' + String(m).padStart(2,'0') + '-' + String(d).padStart(2,'0');
-        dayLabels.push(String(d));
-        dayData.push(scopedReceipts.filter(function(r){ return r.date === dateStr; })
-          .reduce(function(s,r){ return s+(Number(r.amount)||0); }, 0));
+      var cLabels = [], cData = [];
+      if(isYear){
+        document.getElementById('chartCategoryTitle').textContent = 'By month — ' + catFilter + ', ' + year;
+        for(var mi = 1; mi <= 12; mi++){
+          var mk = year + '-' + String(mi).padStart(2, '0');
+          cLabels.push(SHORT_MONTHS[mi - 1]);
+          cData.push(sumOf(scoped.filter(function(r){ return r.date.slice(0, 7) === mk; })));
+        }
+      } else {
+        document.getElementById('chartCategoryTitle').textContent = 'Daily spend — ' + catFilter;
+        var y = parseInt(month.slice(0, 4), 10), m = parseInt(month.slice(5, 7), 10);
+        var days = new Date(y, m, 0).getDate();
+        for(var dd = 1; dd <= days; dd++){
+          var ds = month + '-' + String(dd).padStart(2, '0');
+          cLabels.push(String(dd));
+          cData.push(sumOf(scoped.filter(function(r){ return r.date === ds; })));
+        }
       }
       charts.category = new Chart(ctxC, {
-        type:'bar',
-        data:{ labels: dayLabels, datasets:[{ label: catFilter, data: dayData, backgroundColor: catColor(catFilter), borderRadius:2, maxBarThickness:18 }] },
-        options:{
-          responsive:true, maintainAspectRatio:false,
-          scales:{ y:{ beginAtZero:true, ticks:{ callback:function(v){ return '$'+v; } }, grid:{color:'#DAD5C6'} }, x:{ grid:{display:false}, ticks:{ maxTicksLimit:10 } } },
-          plugins:{ legend:{ display:false } }
+        type: 'bar',
+        data: { labels: cLabels, datasets: [{ label: catFilter, data: cData, backgroundColor: catColor(catFilter), borderRadius: 2, maxBarThickness: 18 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, ticks: { callback: chartMoney }, grid: { color: '#DAD5C6' } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 12 } } },
+          plugins: { legend: { display: false } }
         }
       });
     } else {
-      document.getElementById('chartCategoryTitle').textContent = scopeLabel ? 'Where it went — ' + scopeLabel : 'Where it went';
-      var nonZero = activeCategories.filter(function(c){ return (byCat[c.name]||0) > 0; });
-      if(nonZero.length === 0){
-        charts.category = null;
-        ctxC.clearRect(0,0,ctxC.canvas.width, ctxC.canvas.height);
-      } else {
+      document.getElementById('chartCategoryTitle').textContent = 'Where it went' + (isYear ? ' — ' + year : '') + scopeSuffix;
+      var nonZero = activeCategories.filter(function(c){ return byCat[c.name] > 0; });
+      if(nonZero.length){
         charts.category = new Chart(ctxC, {
-          type:'doughnut',
-          data:{
+          type: 'doughnut',
+          data: {
             labels: nonZero.map(function(c){ return c.name; }),
-            datasets:[{ data: nonZero.map(function(c){ return byCat[c.name]; }), backgroundColor: nonZero.map(function(c){ return catColor(c.name); }), borderWidth:1, borderColor:'#F7F6F1' }]
+            datasets: [{ data: nonZero.map(function(c){ return byCat[c.name]; }), backgroundColor: nonZero.map(function(c){ return catColor(c.name); }), borderWidth: nonZero.length > 1 ? 1 : 0, borderColor: '#F7F6F1' }]
           },
-          options:{
-            responsive:true, maintainAspectRatio:false,
-            plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12, font:{size:11} } } }
-          }
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } }
         });
+      } else {
+        ctxC.clearRect(0, 0, ctxC.canvas.width, ctxC.canvas.height);
       }
     }
 
-    // trend: all 12 months of the chosen year, scoped to the filtered category when one is picked
-    var yearSel = document.getElementById('trendYear');
-    var currentYear = new Date().getFullYear();
-    var yearSet = {};
-    yearSet[currentYear] = true;
-    state.receipts.forEach(function(r){
-      var y = parseInt((r.date||'').slice(0,4), 10);
-      if(y) yearSet[y] = true;
-    });
-    var chosenYear = parseInt(yearSel.value, 10) || currentYear;
-    yearSet[chosenYear] = true;
-    var years = Object.keys(yearSet).map(Number).sort(function(a,b){ return b-a; });
-    yearSel.innerHTML = '';
-    years.forEach(function(y){
-      var o = document.createElement('option'); o.value = String(y); o.textContent = String(y);
-      yearSel.appendChild(o);
-    });
-    yearSel.value = String(chosenYear);
-
-    document.getElementById('chartTrendTitle').textContent =
-      'Spending trend — ' + chosenYear + (scopeLabel ? ' — ' + scopeLabel : '');
-    var months = [];
-    for(var i=1;i<=12;i++){
-      months.push(chosenYear + '-' + String(i).padStart(2,'0'));
+    // month by month, stacked by category, with the monthly budget and your average
+    var tSel = document.getElementById('trendYear');
+    var trendYear = isYear ? year : (parseInt(tSel.value, 10) || year);
+    tSel.hidden = isYear;
+    if(!isYear) fillYearSelect(tSel, trendYear);
+    document.getElementById('chartTrendTitle').textContent = 'Month by month — ' + trendYear + scopeSuffix;
+    var tMonths = [];
+    for(var ti = 1; ti <= 12; ti++) tMonths.push(trendYear + '-' + String(ti).padStart(2, '0'));
+    var trendReceipts = state.receipts.filter(function(r){ return (r.date || '').slice(0, 4) === String(trendYear) && inScope(r.category); });
+    var sets = activeCategories.map(function(c){
+      return { label: c.name, data: tMonths.map(function(mk){ return sumOf(trendReceipts.filter(function(r){ return r.category === c.name && r.date.slice(0, 7) === mk; })); }),
+        backgroundColor: catColor(c.name), stack: 's', maxBarThickness: 34 };
+    }).filter(function(ds){ return ds.data.some(function(v){ return v; }); });
+    if(!sel){
+      var unc = tMonths.map(function(mk){ return sumOf(trendReceipts.filter(function(r){ return !(r.category && byCat.hasOwnProperty(r.category)) && r.date.slice(0, 7) === mk; })); });
+      if(unc.some(function(v){ return v; })) sets.push({ label: 'Uncategorized', data: unc, backgroundColor: '#B9B3A3', stack: 's', maxBarThickness: 34 });
     }
-    var shortMonths = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    var trendData = months.map(function(m){
-      return state.receipts.filter(function(r){
-        return (r.date||'').slice(0,7)===m && inScope(r.category);
-      }).reduce(function(s,r){ return s+(Number(r.amount)||0); }, 0);
-    });
+    var monthlyBudget = activeCategories.reduce(function(s, c){ return s + (Number(c.budget) || 0); }, 0);
+    var tw = yearWindow(trendYear), tTotals = monthTotals(scopeFilter);
+    var tAvgMonths = completedMonths(tw);
+    var tAvg = tAvgMonths.length ? tAvgMonths.reduce(function(s, k){ return s + (tTotals[k] || 0); }, 0) / tAvgMonths.length : 0;
+    if(monthlyBudget) sets.push({ type: 'line', stack: 'budgetLine', label: 'Monthly budget', data: tMonths.map(function(){ return monthlyBudget; }), borderColor: '#75705F', borderWidth: 1.5, borderDash: [4, 3], pointRadius: 0, fill: false });
+    if(tAvg) sets.push({ type: 'line', stack: 'avgLine', label: 'Average (' + fmtMoney(tAvg) + ')', data: tMonths.map(function(){ return tAvg; }), borderColor: '#B7911F', borderWidth: 1.5, pointRadius: 0, fill: false });
     var ctxT = document.getElementById('chartTrend').getContext('2d');
     if(charts.trend) charts.trend.destroy();
     charts.trend = new Chart(ctxT, {
-      type:'line',
-      data:{
-        labels: shortMonths,
-        datasets:[{ label:'Total spend', data:trendData, borderColor: catFilter ? catColor(catFilter) : '#4F7869', backgroundColor: catFilter ? hexToRgba(catColor(catFilter),0.12) : 'rgba(79,120,105,0.12)', fill:true, tension:0.25, pointRadius:3 }]
-      },
-      options:{
-        responsive:true, maintainAspectRatio:false,
-        scales:{ y:{ beginAtZero:true, ticks:{ callback:function(v){ return '$'+v; } }, grid:{color:'#DAD5C6'} }, x:{ grid:{display:false} } },
-        plugins:{ legend:{ display:false } }
+      type: 'bar',
+      data: { labels: SHORT_MONTHS, datasets: sets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { stacked: true, beginAtZero: true, ticks: { callback: chartMoney }, grid: { color: '#DAD5C6' } }, x: { stacked: true, grid: { display: false } } },
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: { mode: 'index', intersect: false, filter: function(i){ return i.raw !== 0; },
+            callbacks: { label: function(i){ return i.dataset.label.replace(/ \(.*\)$/, '') + ': ' + fmtMoney(i.raw); } } }
+        }
       }
     });
+
+    renderDashTables({
+      isYear: isYear, month: month, year: year, months: months, periodName: periodName, sel: sel, inScope: inScope,
+      scoped: scoped, byCat: byCat, uncategorized: uncategorized, activeCategories: activeCategories, budgetOf: budgetOf, totalSpent: totalSpent
+    });
+  }
+
+  function renderDashTables(p){
+    // by category
+    document.getElementById('dashCatTableTitle').textContent = 'By category — ' + p.periodName;
+    var avgHead = document.getElementById('dashAvgHead');
+    avgHead.textContent = p.isYear ? 'Avg / month' : '12-mo avg';
+    avgHead.title = p.isYear ? 'Average of the year\u2019s finished months' : 'Average month over the 12 months before this one';
+    var rows = p.activeCategories.map(function(c){
+      var avg;
+      if(p.isYear) avg = yearCatAvg(p, function(r){ return r.category === c.name; });
+      else { var pa = priorAverage(p.month, function(r){ return r.category === c.name; }); avg = pa ? pa.avg : null; }
+      return { name: c.name, spent: p.byCat[c.name], budget: p.budgetOf(c), avg: avg, color: catColor(c.name) };
+    });
+    if(!p.sel && p.uncategorized){
+      var known = {}; state.categories.forEach(function(c){ known[c.name] = 1; });
+      var ua = null;
+      if(p.isYear) ua = yearCatAvg(p, function(r){ return !known[r.category]; });
+      else { var pu = priorAverage(p.month, function(r){ return !known[r.category]; }); ua = pu ? pu.avg : null; }
+      rows.push({ name: 'Uncategorized', spent: p.uncategorized, budget: 0, avg: ua, color: '#B9B3A3', muted: true });
+    }
+    rows.sort(function(a, b){ return b.spent - a.spent || a.name.localeCompare(b.name); });
+    var total = p.totalSpent || 0;
+    var body = document.getElementById('dashCatBody');
+    body.innerHTML = rows.map(function(r){
+      var left = r.budget ? r.budget - r.spent : null;
+      var pctOfBudget = r.budget ? Math.min(100, Math.max(0, r.spent / r.budget * 100)) : 0;
+      var share = total > 0 ? Math.round(r.spent / total * 100) : 0;
+      var vsAvg = !p.isYear && r.avg && p.month !== monthKey(new Date()) ? pctDiff(r.spent, r.avg) : null;
+      return '<tr' + (r.muted ? ' class="muted-row"' : '') + '>' +
+        '<td><span class="swatch" style="background:' + r.color + '"></span>' + escapeHtml(r.name) + '</td>' +
+        '<td class="num mono">' + fmtMoney(r.spent) +
+          (r.budget ? '<div class="meter' + (r.spent > r.budget ? ' over' : '') + '"><span style="width:' + pctOfBudget.toFixed(1) + '%"></span></div>' : '') + '</td>' +
+        '<td class="num mono">' + (r.budget ? fmtMoney(r.budget) : '—') + '</td>' +
+        '<td class="num mono' + (left !== null && left < 0 ? ' neg' : '') + '">' + (left === null ? '—' : (left < 0 ? '−' : '') + fmtMoney(Math.abs(left))) + '</td>' +
+        '<td class="num mono">' + (r.avg === null ? '—' : fmtMoney(r.avg)) +
+          (vsAvg !== null && Math.abs(vsAvg) >= 1 ? '<div class="tiny ' + (vsAvg > 10 ? 'up' : vsAvg < -10 ? 'down' : '') + '">' + (vsAvg > 0 ? '+' : '') + vsAvg + '%</div>' : '') + '</td>' +
+        '<td class="num mono">' + share + '%</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="empty">No categories.</td></tr>';
+    var totBudget = rows.reduce(function(s, r){ return s + r.budget; }, 0);
+    document.getElementById('dashCatFoot').innerHTML = '<tr><td>Total</td><td class="num mono">' + fmtMoney(total) + '</td><td class="num mono">' +
+      (totBudget ? fmtMoney(totBudget) : '—') + '</td><td class="num mono' + (totBudget && totBudget < total ? ' neg' : '') + '">' +
+      (totBudget ? (totBudget < total ? '−' : '') + fmtMoney(Math.abs(totBudget - total)) : '—') + '</td><td></td><td></td></tr>';
+
+    // top vendors
+    var vend = {};
+    p.scoped.forEach(function(r){
+      var k = (r.vendor || '(no vendor)').trim().toLowerCase();
+      var v = vend[k] = vend[k] || { name: (r.vendor || '(no vendor)').trim(), n: 0, total: 0, cats: {} };
+      v.n++; v.total += amt(r); if(r.category) v.cats[r.category] = 1;
+    });
+    var topV = Object.keys(vend).map(function(k){ return vend[k]; }).sort(function(a, b){ return b.total - a.total; }).slice(0, 8);
+    document.getElementById('dashVendorTitle').textContent = 'Top vendors — ' + p.periodName;
+    document.getElementById('dashVendorBody').innerHTML = topV.map(function(v){
+      return '<tr><td>' + escapeHtml(v.name) + '<div class="tiny">' + escapeHtml(Object.keys(v.cats).join(', ') || 'Uncategorized') + '</div></td>' +
+        '<td class="num mono">' + v.n + '</td><td class="num mono">' + fmtMoney(v.total) + '</td></tr>';
+    }).join('') || '<tr><td colspan="3" class="empty">Nothing in this period.</td></tr>';
+
+    // largest purchases
+    var big = p.scoped.filter(function(r){ return amt(r) > 0; }).sort(function(a, b){ return amt(b) - amt(a); }).slice(0, 6);
+    document.getElementById('dashBigTitle').textContent = 'Largest purchases — ' + p.periodName;
+    document.getElementById('dashBigBody').innerHTML = big.map(function(r){
+      return '<tr><td class="mono" style="white-space:nowrap;">' + escapeHtml(fmtShortDate(r.date)) + '</td><td>' + escapeHtml(r.vendor || '') +
+        '<div class="tiny">' + escapeHtml(r.category || 'Uncategorized') + '</div></td><td class="num mono">' + fmtMoney(amt(r)) + '</td></tr>';
+    }).join('') || '<tr><td colspan="3" class="empty">Nothing in this period.</td></tr>';
+  }
+  function yearCatAvg(p, filter){
+    var am = completedMonths(p.months), t = monthTotals(filter);
+    return am.length ? am.reduce(function(s, k){ return s + (t[k] || 0); }, 0) / am.length : 0;
+  }
+  function fmtShortDate(d){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return d || '';
+    return SHORT_MONTHS[parseInt(d.slice(5, 7), 10) - 1] + ' ' + parseInt(d.slice(8, 10), 10);
   }
 
   function hexToRgba(hex, alpha){
@@ -2250,6 +2620,14 @@
         if(existing){ existing.category = category; existing.ignore = rule.ignore; if(rule.name) existing.name = rule.name; }
         else state.vendorRules.push(rule);
       });
+    }
+    // text to ignore in vendor names
+    if(wb.SheetNames.indexOf('Vendor Cleanup') > -1){
+      XLSX.utils.sheet_to_json(wb.Sheets['Vendor Cleanup']).forEach(function(row){
+        var t = (row['Ignore Text'] || '').toString().trim();
+        if(t && !state.vendorStrip.some(function(x){ return x.toLowerCase() === t.toLowerCase(); })) state.vendorStrip.push(t);
+      });
+      renderVendorStrip();
     }
     // receipts sheet
     var sheetName = wb.SheetNames.indexOf('Receipts') > -1 ? 'Receipts' : wb.SheetNames[0];
@@ -2641,9 +3019,25 @@
   'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'
     .split(' ').forEach(function(s){ US_STATES[s] = 1; });
 
+  // Text you've told Hesabo to ignore in vendor names, like "NON PIN".
+  function stripPattern(phrase){
+    var words = String(phrase || '').trim().split(/[\s*_\-\/.#]+/).filter(Boolean)
+      .map(function(w){ return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+    if(!words.length) return null;
+    return new RegExp('(^|[^A-Za-z0-9])' + words.join('[\\s*_\\-\\/.#]*') + '(?=$|[^A-Za-z0-9])', 'gi');
+  }
+  function stripVendorText(text){
+    var s = String(text || '');
+    (state.vendorStrip || []).forEach(function(p){
+      var re = stripPattern(p);
+      if(re) s = s.replace(re, '$1 ');
+    });
+    return s.replace(/\s+/g, ' ').replace(/^[\s*\-\/#.,]+|[\s*\-\/#,]+$/g, '').trim();
+  }
   function cleanVendorName(raw){
-    var s = String(raw || '').trim();
+    var s = stripVendorText(raw);
     if(!s) return '';
+    raw = s;
     var allCaps = s === s.toUpperCase();
     var changed = true;
     while(changed){
@@ -2834,7 +3228,7 @@
       var s = suggestFromMemory(raw, row.amount, ctx.mem) || (rule ? suggestFromMemory(ruleName(rule), row.amount, ctx.mem) : null);
       if(s){
         row.category = s.category;
-        if(!rule) row.vendor = s.vendor;
+        if(!rule) row.vendor = stripVendorText(s.vendor) || s.vendor;
         row.source = 'memory';
         row.confidence = s.confidence;
         row.note = s.note;
@@ -4422,6 +4816,9 @@
     var ruleSheet = XLSX.utils.json_to_sheet(ruleRows.length ? ruleRows : [{Vendor:'',Category:'','Amount Over':'','Amount Under':'','Rename To':''}]);
     XLSX.utils.book_append_sheet(wb, ruleSheet, 'Vendor Rules');
 
+    var stripRows = (state.vendorStrip || []).map(function(t){ return { 'Ignore Text': t }; });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stripRows.length ? stripRows : [{ 'Ignore Text': '' }]), 'Vendor Cleanup');
+
     return wb;
   }
 
@@ -4459,11 +4856,12 @@
       forgetLink();
       state.fileName = null;
       try{
-        [STORE_RECEIPTS, STORE_CATEGORIES, STORE_VENDOR_RULES, STORE_PENDING].forEach(function(k){ localStorage.removeItem(k); });
+        [STORE_RECEIPTS, STORE_CATEGORIES, STORE_VENDOR_RULES, STORE_PENDING, STORE_VENDOR_STRIP].forEach(function(k){ localStorage.removeItem(k); });
       }catch(err){}
       state.receipts = [];
       state.categories = defaultCategories();
       state.vendorRules = [];
+      state.vendorStrip = [];
       state.pending = [];
       state.pendingFileName = '';
       lastCommit = null;
@@ -4554,11 +4952,12 @@
     return JSON.parse(JSON.stringify({
       categories: d.categories || state.categories,
       vendorRules: d.vendorRules || state.vendorRules,
+      vendorStrip: d.vendorStrip || state.vendorStrip || [],
       pendingFileName: d.pendingFileName || '',
       layout: LAYOUT
     }));
   }
-  function settingsDoc(){ return normSettings({ categories: state.categories, vendorRules: state.vendorRules, pendingFileName: state.pendingFileName }); }
+  function settingsDoc(){ return normSettings({ categories: state.categories, vendorRules: state.vendorRules, vendorStrip: state.vendorStrip, pendingFileName: state.pendingFileName }); }
 
   function monthOf(r){ return /^\d{4}-\d{2}/.test(r.date || '') ? r.date.slice(0, 7) : 'undated'; }
   // receipts -> { docId: json text }
@@ -4607,6 +5006,7 @@
     populateMonthSelects();
     renderCategoryList();
     renderVendorRules();
+    renderVendorStrip();
     renderReceiptTable();
     renderVendors();
     renderDashboard();
@@ -4724,6 +5124,7 @@
       var s = normSettings(data);
       state.categories = s.categories;
       state.vendorRules = s.vendorRules;
+      state.vendorStrip = s.vendorStrip || [];
       state.pendingFileName = s.pendingFileName;
       cloud.last.settings = canon(settingsDoc());
     }
@@ -4792,6 +5193,7 @@
       state.receipts = [];
       state.categories = defaultCategories();
       state.vendorRules = [];
+      state.vendorStrip = [];
       state.pending = [];
       state.pendingFileName = '';
       lastCommit = null;
@@ -5104,6 +5506,7 @@
   populateMonthSelects();
   renderCategoryList();
   renderVendorRules();
+  renderVendorStrip();
   renderReceiptTable();
   renderDashboard();
   updateLinkUI(false);
